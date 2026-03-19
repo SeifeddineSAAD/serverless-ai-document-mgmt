@@ -1,0 +1,9 @@
+output "upload_handler_arn"   { value = aws_lambda_function.upload_handler.arn }
+output "upload_handler_name"  { value = aws_lambda_function.upload_handler.function_name }
+output "analyze_handler_arn"  { value = aws_lambda_function.analyze_handler.arn }
+output "analyze_handler_name" { value = aws_lambda_function.analyze_handler.function_name }
+output "list_handler_arn"     { value = aws_lambda_function.list_handler.arn }
+output "list_handler_name"    { value = aws_lambda_function.list_handler.function_name }
+output "delete_handler_arn"   { value = aws_lambda_function.delete_handler.arn }
+output "delete_handler_name"  { value = aws_lambda_function.delete_handler.function_name }
+output "lambda_role_arn"      { value = aws_iam_role.lambda_base.arn }

@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Document Analyzer — Demo</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --border:   #30363d;
+      --accent:   #f78166;
+      --accent2:  #79c0ff;
+      --accent3:  #56d364;
+      --text:     #e6edf3;
+      --muted:    #8b949e;
+      --warning:  #e3b341;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 3rem;
+    }
+
+    header h1 {
+      font-size: 2.4rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+    }
+
+    header p { color: var(--muted); font-size: 1rem; }
+
+    .badge {
+      display: inline-block;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.2rem 0.8rem;
+      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent2);
+      margin: 0.2rem;
+    }
+
+    .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; max-width: 1100px; margin: 0 auto; }
+
+    @media (max-width: 768px) { .layout { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.4rem; margin-top: 1rem; }
+    label:first-of-type { margin-top: 0; }
+
+    input, select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.7rem 1rem;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, select:focus { border-color: var(--accent2); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.4rem;
+      border-radius: 8px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+      margin-top: 1rem;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .btn-primary { background: var(--accent2); color: var(--bg); }
+    .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
+    .btn-danger { background: #da3633; color: white; }
+    .btn-danger:hover { opacity: 0.85; }
+    .btn-secondary { background: var(--border); color: var(--text); }
+    .btn-secondary:hover { background: #444c56; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 2.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-top: 1rem;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--accent2);
+      background: rgba(121, 192, 255, 0.04);
+    }
+    .drop-zone .icon { font-size: 2.5rem; display: block; margin-bottom: 0.5rem; }
+    .drop-zone p { color: var(--muted); font-size: 0.9rem; }
+    .drop-zone strong { color: var(--accent2); }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-top: 1rem;
+      display: none;
+    }
+    .status-bar.show { display: flex; }
+    .status-bar.info    { background: rgba(121,192,255,0.1); border: 1px solid rgba(121,192,255,0.3); color: var(--accent2); }
+    .status-bar.success { background: rgba(86,211,100,0.1);  border: 1px solid rgba(86,211,100,0.3);  color: var(--accent3); }
+    .status-bar.error   { background: rgba(247,129,102,0.1); border: 1px solid rgba(247,129,102,0.3); color: var(--accent); }
+
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid transparent;
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Document list */
+    .doc-list { list-style: none; }
+    .doc-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+      transition: border-color 0.15s;
+    }
+    .doc-item:hover { border-color: var(--accent2); }
+
+    .doc-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+    .doc-filename { font-weight: 600; font-size: 0.95rem; word-break: break-all; }
+    .doc-id { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--muted); margin-top: 0.2rem; }
+
+    .status-chip {
+      padding: 0.2rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .status-chip.ANALYZED         { background: rgba(86,211,100,0.15); color: var(--accent3); }
+    .status-chip.PENDING,
+    .status-chip.ANALYZING        { background: rgba(227,179,65,0.15); color: var(--warning); }
+    .status-chip.ANALYZED_WITH_ERRORS { background: rgba(247,129,102,0.15); color: var(--accent); }
+
+    .ai-results { margin-top: 0.75rem; font-size: 0.82rem; color: var(--muted); display: none; }
+    .ai-results.open { display: block; }
+    .ai-results pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .doc-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+    .doc-actions button {
+      padding: 0.35rem 0.8rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      transition: all 0.15s;
+    }
+    .doc-actions button:hover { border-color: var(--accent2); color: var(--accent2); }
+    .doc-actions .del-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--muted);
+    }
+    .empty-state .icon { font-size: 3rem; display: block; margin-bottom: 0.75rem; }
+
+    .progress-bar {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin-top: 0.75rem;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-bar.show { display: block; }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      border-radius: 2px;
+      transition: width 0.3s;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 3rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    footer code { font-family: 'JetBrains Mono', monospace; color: var(--accent2); }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🤖 AI Document Analyzer</h1>
+  <p>Serverless AWS pipeline · Lambda + S3 + Textract + Rekognition + DynamoDB</p>
+  <div style="margin-top:0.75rem">
+    <span class="badge">AWS Lambda</span>
+    <span class="badge">Amazon Textract</span>
+    <span class="badge">Amazon Rekognition</span>
+    <span class="badge">DynamoDB</span>
+    <span class="badge">API Gateway</span>
+    <span class="badge">Terraform IaC</span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- CONFIG CARD -->
+  <div class="card">
+    <h2>⚙️ Configuration</h2>
+
+    <label for="apiUrl">API Base URL</label>
+    <input id="apiUrl" type="text" placeholder="https://xxxxxxxx.execute-api.eu-west-1.amazonaws.com/dev" />
+
+    <label for="apiKey">API Key</label>
+    <input id="apiKey" type="password" placeholder="your-api-key-value" />
+
+    <!-- Upload zone -->
+    <label>Upload Document</label>
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+      <span class="icon">📄</span>
+      <p><strong>Click or drag & drop</strong></p>
+      <p>PDF, JPG, PNG, WEBP, TIFF — max 10MB</p>
+    </div>
+    <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff" style="display:none" />
+
+    <div class="progress-bar" id="progressBar">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+
+    <div class="status-bar" id="uploadStatus"></div>
+
+    <button class="btn btn-primary" id="uploadBtn" onclick="uploadDocument()" disabled>
+      ⬆️ Upload & Analyze
+    </button>
+  </div>
+
+  <!-- DOCUMENTS CARD -->
+  <div class="card">
+    <h2>📂 Documents
+      <button class="btn btn-secondary" style="width:auto;margin:0;padding:0.3rem 0.8rem;font-size:0.8rem" onclick="loadDocuments()">↻ Refresh</button>
+    </h2>
+
+    <div class="status-bar" id="listStatus"></div>
+    <ul class="doc-list" id="docList">
+      <li class="empty-state">
+        <span class="icon">🗂️</span>
+        Configure your API URL and key, then click Refresh
+      </li>
+    </ul>
+  </div>
+
+</div>
+
+<footer>
+  Portfolio Project · GitHub:
+  <code>github.com/YOUR_USERNAME/serverless-ai-document-mgmt</code>
+</footer>
+
+<script>
+  // ── State ───────────────────────────────────────────────────
+  let selectedFile = null;
+
+  const CONTENT_TYPES = {
+    'pdf':  'application/pdf',
+    'jpg':  'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png':  'image/png',
+    'webp': 'image/webp',
+    'tif':  'image/tiff',
+    'tiff': 'image/tiff',
+  };
+
+  // ── Helpers ─────────────────────────────────────────────────
+  function getConfig() {
+    return {
+      apiUrl: document.getElementById('apiUrl').value.replace(/\/$/, ''),
+      apiKey: document.getElementById('apiKey').value,
+    };
+  }
+
+  function showStatus(elId, type, msg, loading = false) {
+    const el = document.getElementById(elId);
+    el.className = `status-bar show ${type}`;
+    el.innerHTML = loading
+      ? `<div class="spinner"></div> ${msg}`
+      : `${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'} ${msg}`;
+  }
+
+  function hideStatus(elId) {
+    document.getElementById(elId).className = 'status-bar';
+  }
+
+  function setProgress(pct) {
+    const bar = document.getElementById('progressBar');
+    const fill = document.getElementById('progressFill');
+    if (pct === null) { bar.className = 'progress-bar'; return; }
+    bar.className = 'progress-bar show';
+    fill.style.width = pct + '%';
+  }
+
+  // ── File Selection ───────────────────────────────────────────
+  document.getElementById('fileInput').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (file) selectFile(file);
+  });
+
+  const dropZone = document.getElementById('dropZone');
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) selectFile(file);
+  });
+
+  function selectFile(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (!CONTENT_TYPES[ext]) {
+      showStatus('uploadStatus', 'error', `Unsupported file type: .${ext}`);
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showStatus('uploadStatus', 'error', `File too large: ${(file.size/1024/1024).toFixed(1)}MB (max 10MB)`);
+      return;
+    }
+    selectedFile = file;
+    const zone = document.getElementById('dropZone');
+    zone.innerHTML = `
+      <span class="icon">✅</span>
+      <p><strong>${file.name}</strong></p>
+      <p>${(file.size / 1024).toFixed(1)} KB · ${ext.toUpperCase()}</p>
+    `;
+    document.getElementById('uploadBtn').disabled = false;
+    hideStatus('uploadStatus');
+  }
+
+  // ── Upload ───────────────────────────────────────────────────
+  async function uploadDocument() {
+    if (!selectedFile) return;
+    const { apiUrl, apiKey } = getConfig();
+    if (!apiUrl || !apiKey) {
+      showStatus('uploadStatus', 'error', 'Please fill in API URL and API Key first');
+      return;
+    }
+
+    const btn = document.getElementById('uploadBtn');
+    btn.disabled = true;
+
+    const ext      = selectedFile.name.split('.').pop().toLowerCase();
+    const ct       = CONTENT_TYPES[ext];
+
+    try {
+      // Step 1 — get presigned URL
+      showStatus('uploadStatus', 'info', 'Requesting upload URL from API...', true);
+      setProgress(20);
+
+      const initResp = await fetch(`${apiUrl}/documents`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
+        body: JSON.stringify({ filename: selectedFile.name, content_type: ct }),
+      });
+
+      if (!initResp.ok) {
+        const err = await initResp.json();
+        throw new Error(err.message || `HTTP ${initResp.status}`);
+      }
+
+      const { document_id, upload_url } = await initResp.json();
+      setProgress(40);
+
+      // Step 2 — upload directly to S3
+      showStatus('uploadStatus', 'info', 'Uploading file to S3...', true);
+      const s3Resp = await fetch(upload_url, {
+        method: 'PUT',
+        headers: { 'Content-Type': ct },
+        body: selectedFile,
+      });
+
+      if (!s3Resp.ok) throw new Error(`S3 upload failed: HTTP ${s3Resp.status}`);
+      setProgress(80);
+
+      // Step 3 — done
+      showStatus('uploadStatus', 'info', 'Triggering AI analysis pipeline...', true);
+      await new Promise(r => setTimeout(r, 1500));
+      setProgress(100);
+
+      showStatus('uploadStatus', 'success',
+        `Uploaded! Document ID: ${document_id} — AI analysis running in background`);
+
+      setTimeout(() => {
+        setProgress(null);
+        loadDocuments();
+      }, 2000);
+
+    } catch (err) {
+      showStatus('uploadStatus', 'error', err.message);
+      setProgress(null);
+      btn.disabled = false;
+    }
+  }
+
+  // ── List Documents ───────────────────────────────────────────
+  async function loadDocuments() {
+    const { apiUrl, apiKey } = getConfig();
+    if (!apiUrl || !apiKey) {
+      showStatus('listStatus', 'error', 'Please configure API URL and Key first');
+      return;
+    }
+
+    showStatus('listStatus', 'info', 'Loading documents...', true);
+
+    try {
+      const resp = await fetch(`${apiUrl}/documents`, {
+        headers: { 'x-api-key': apiKey }
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+      const { documents, count } = await resp.json();
+      hideStatus('listStatus');
+      renderDocuments(documents, count);
+
+    } catch (err) {
+      showStatus('listStatus', 'error', err.message);
+    }
+  }
+
+  function renderDocuments(docs, count) {
+    const list = document.getElementById('docList');
+
+    if (!docs || docs.length === 0) {
+      list.innerHTML = `
+        <li class="empty-state">
+          <span class="icon">📭</span>
+          No documents yet. Upload your first file!
+        </li>`;
+      return;
+    }
+
+    list.innerHTML = docs.map(doc => `
+      <li class="doc-item" id="item-${doc.document_id}">
+        <div class="doc-header">
+          <div>
+            <div class="doc-filename">📄 ${doc.filename}</div>
+            <div class="doc-id">${doc.document_id}</div>
+          </div>
+          <span class="status-chip ${doc.status}">${doc.status}</span>
+        </div>
+        <div class="doc-actions">
+          <button onclick="toggleResults('${doc.document_id}')">🔍 View AI Results</button>
+          <button onclick="refreshDoc('${doc.document_id}')">↻ Refresh</button>
+          <button class="del-btn" onclick="deleteDocument('${doc.document_id}', '${doc.filename}')">🗑️ Delete</button>
+        </div>
+        <div class="ai-results" id="results-${doc.document_id}">
+          <pre>${JSON.stringify(doc.ai_results || {}, null, 2)}</pre>
+        </div>
+      </li>
+    `).join('');
+  }
+
+  function toggleResults(id) {
+    const el = document.getElementById(`results-${id}`);
+    el.classList.toggle('open');
+  }
+
+  async function refreshDoc(id) {
+    const { apiUrl, apiKey } = getConfig();
+    try {
+      const resp = await fetch(`${apiUrl}/documents/${id}`, { headers: { 'x-api-key': apiKey } });
+      const doc = await resp.json();
+
+      const item = document.getElementById(`item-${id}`);
+      const chip = item.querySelector('.status-chip');
+      chip.textContent = doc.status;
+      chip.className   = `status-chip ${doc.status}`;
+
+      const pre = item.querySelector('pre');
+      if (pre) pre.textContent = JSON.stringify(doc.ai_results || {}, null, 2);
+    } catch(e) {
+      console.error('Refresh failed', e);
+    }
+  }
+
+  async function deleteDocument(id, filename) {
+    if (!confirm(`Delete "${filename}"? This cannot be undone.`)) return;
+    const { apiUrl, apiKey } = getConfig();
+
+    try {
+      const resp = await fetch(`${apiUrl}/documents/${id}`, {
+        method: 'DELETE',
+        headers: { 'x-api-key': apiKey }
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      document.getElementById(`item-${id}`).remove();
+    } catch(e) {
+      alert('Delete failed: ' + e.message);
+    }
+  }
+</script>
+</body>
+</html>
